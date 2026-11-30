@@ -339,7 +339,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       key={slot.id}
                       className="clay-card-sm flex items-center justify-between gap-2 px-3.5 py-3"
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${accent.pill}`}
@@ -355,7 +355,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                           {slot.label}
                         </p>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <select
                           aria-label="Class weight"
                           value={slot.weight}
@@ -562,15 +562,15 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     key={bucket.id}
                     className={`p-3.5 ${invalid ? 'clay-coral' : 'clay-card-sm'}`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-extrabold text-[#14192C] dark:text-white">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <span className="truncate text-sm font-extrabold text-[#14192C] dark:text-white">
                           {bucket.subjectName}
                         </span>
                         <KindTag kind={bucket.kind} />
                       </div>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
                           pct === null
                             ? 'clay-well text-[#64748B]'
                             : pct >= bucket.targetPct
