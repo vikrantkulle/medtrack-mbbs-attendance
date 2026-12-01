@@ -11,9 +11,27 @@ import {
 } from 'lucide-react';
 import { calcPct, meetsTarget } from '../domain/attendance';
 import { getOffDayReason, getScheduledSlotsForDate } from '../domain/dates';
-import type { AttendanceStatus, TimetableSlot } from '../domain/types';
+import type {
+  AttendanceStatus,
+  BucketAccent,
+  BucketKind,
+  SubjectBucket,
+  TimetableSlot,
+} from '../domain/types';
 import { useAppState } from '../state/AppStateContext';
 import { getAccentClasses, KindTag } from './BucketBadge';
+
+const CUSTOM_BUCKET_VALUE = '__custom__';
+const ACCENTS: BucketAccent[] = [
+  'teal',
+  'cyan',
+  'indigo',
+  'violet',
+  'amber',
+  'orange',
+  'emerald',
+  'rose',
+];
 
 interface DaySessionListProps {
   dateKey: string;
@@ -64,12 +82,17 @@ export const DaySessionList: React.FC<DaySessionListProps> = ({
     addExtraClass,
     deleteLogEntry,
     toggleSingleDayHoliday,
+    updateBuckets,
+    showToast,
   } = useAppState();
 
   const [showExtraModal, setShowExtraModal] = useState(false);
   const [extraBucketId, setExtraBucketId] = useState(
     state.buckets[0]?.id ?? 'anat-theory'
   );
+  const [customSubjectName, setCustomSubjectName] = useState('');
+  const [customSubjectKind, setCustomSubjectKind] =
+    useState<BucketKind>('theory');
   const [extraLabel, setExtraLabel] = useState('Extra / Makeup Class');
   const [extraWeight, setExtraWeight] = useState(1);
   const [extraStatus, setExtraStatus] = useState<AttendanceStatus>('present');
@@ -122,7 +145,46 @@ export const DaySessionList: React.FC<DaySessionListProps> = ({
 
   const handleAddExtra = (e: React.FormEvent) => {
     e.preventDefault();
-    addExtraClass(dateKey, extraBucketId, extraLabel, extraWeight, extraStatus);
+    let targetBucketId = extraBucketId;
+
+    if (extraBucketId === CUSTOM_BUCKET_VALUE) {
+      const name = customSubjectName.trim();
+      if (!name) {
+        showToast('Enter a custom subject name.');
+        return;
+      }
+      const existing = state.buckets.find(
+        (b) =>
+          b.subjectName.trim().toLowerCase() === name.toLowerCase() &&
+          b.kind === customSubjectKind
+      );
+      if (existing) {
+        targetBucketId = existing.id;
+      } else {
+        const code =
+          name
+            .replace(/[^a-zA-Z]/g, '')
+            .slice(0, 4)
+            .toUpperCase() || 'SUBJ';
+        const nextBucket: SubjectBucket = {
+          id: `${code.toLowerCase()}-${customSubjectKind}-${Date.now().toString(36)}`,
+          subjectName: name,
+          shortCode: code,
+          kind: customSubjectKind,
+          targetPct: customSubjectKind === 'theory' ? 80 : 75,
+          color: ACCENTS[state.buckets.length % ACCENTS.length],
+          baselineAttended: 0,
+          baselineConducted: 0,
+          baselineDuty: 0,
+        };
+        updateBuckets([...state.buckets, nextBucket]);
+        targetBucketId = nextBucket.id;
+      }
+      setExtraBucketId(targetBucketId);
+      setCustomSubjectName('');
+    }
+
+    addExtraClass(dateKey, targetBucketId, extraLabel, extraWeight, extraStatus);
     setShowExtraModal(false);
   };
 
@@ -369,8 +431,43 @@ export const DaySessionList: React.FC<DaySessionListProps> = ({
                     {b.subjectName} — {b.kind === 'theory' ? 'Theory' : 'Practical'}
                   </option>
                 ))}
+                <option value={CUSTOM_BUCKET_VALUE}>+ Custom Subject...</option>
               </select>
             </label>
+
+            {extraBucketId === CUSTOM_BUCKET_VALUE && (
+              <>
+                <label className="block text-xs">
+                  <span className="mb-1 block font-bold text-[#55607A] dark:text-[#A5B4CB]">
+                    Custom Subject Name
+                  </span>
+                  <input
+                    type="text"
+                    value={customSubjectName}
+                    onChange={(e) => setCustomSubjectName(e.target.value)}
+                    placeholder="e.g., Community Medicine"
+                    className="clay-well min-h-[46px] w-full px-3 text-base text-[#14192C] dark:text-slate-100"
+                    required
+                  />
+                </label>
+
+                <label className="block text-xs">
+                  <span className="mb-1 block font-bold text-[#55607A] dark:text-[#A5B4CB]">
+                    Custom Subject Type
+                  </span>
+                  <select
+                    value={customSubjectKind}
+                    onChange={(e) =>
+                      setCustomSubjectKind(e.target.value as BucketKind)
+                    }
+                    className="clay-well min-h-[46px] w-full px-3 text-sm font-semibold text-[#14192C] dark:text-slate-100"
+                  >
+                    <option value="theory">Theory (80% target)</option>
+                    <option value="practical">Practical (75% target)</option>
+                  </select>
+                </label>
+              </>
+            )}
 
             <label className="block text-xs">
               <span className="mb-1 block font-bold text-[#55607A] dark:text-[#A5B4CB]">
