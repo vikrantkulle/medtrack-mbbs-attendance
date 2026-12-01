@@ -653,6 +653,7 @@ export const SettingsPage: React.FC = () => {
                         <option value={1}>1x</option>
                         <option value={2}>2h</option>
                         <option value={3}>3h</option>
+                        <option value={4}>4h</option>
                       </select>
                       <button
                         type="button"
@@ -708,6 +709,7 @@ export const SettingsPage: React.FC = () => {
               <option value={1}>1x</option>
               <option value={2}>2h</option>
               <option value={3}>3h</option>
+              <option value={4}>4h</option>
             </select>
             <button
               type="submit"

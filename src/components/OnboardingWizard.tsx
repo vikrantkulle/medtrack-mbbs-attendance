@@ -17,6 +17,8 @@ import {
 } from '../domain/presets';
 import type {
   AppSettings,
+  BucketAccent,
+  BucketKind,
   DayOfWeek,
   SaturdayRule,
   SubjectBucket,
@@ -26,6 +28,16 @@ import { useAppState } from '../state/AppStateContext';
 import { getAccentClasses, KindTag } from './BucketBadge';
 
 const WEEKDAYS: DayOfWeek[] = [1, 2, 3, 4, 5, 6];
+const ACCENTS: BucketAccent[] = [
+  'teal',
+  'cyan',
+  'indigo',
+  'violet',
+  'amber',
+  'orange',
+  'emerald',
+  'rose',
+];
 
 interface OnboardingWizardProps {
   onBackToLanding?: () => void;
@@ -48,6 +60,11 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [approxPcts, setApproxPcts] = useState<Record<string, number>>(() =>
     Object.fromEntries(state.buckets.map((b) => [b.id, 80]))
   );
+
+  // Quick-add custom subject state for Step 1
+  const [newSubjName, setNewSubjName] = useState('');
+  const [newSubjKind, setNewSubjKind] = useState<BucketKind>('theory');
+  const [newSubjTarget, setNewSubjTarget] = useState(80);
 
   // Quick-add slot state for Step 2
   const [newBucketId, setNewBucketId] = useState(
@@ -86,6 +103,49 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     );
     setShowEstimator(false);
     showToast('Estimated counts applied! Tweak any number directly.');
+  };
+
+  const handleAddCustomSubject = () => {
+    const name = newSubjName.trim();
+    if (!name) {
+      showToast('Enter a subject name first.');
+      return;
+    }
+    const code =
+      name
+        .replace(/[^a-zA-Z]/g, '')
+        .slice(0, 4)
+        .toUpperCase() || 'SUBJ';
+    const next: SubjectBucket = {
+      id: `${code.toLowerCase()}-${newSubjKind}-${Date.now().toString(36)}`,
+      subjectName: name,
+      shortCode: code,
+      kind: newSubjKind,
+      targetPct: Math.max(50, Math.min(99, newSubjTarget || 75)),
+      color: ACCENTS[buckets.length % ACCENTS.length],
+      baselineAttended: 0,
+      baselineConducted: 0,
+      baselineDuty: 0,
+    };
+    setBuckets((prev) => [...prev, next]);
+    setApproxPcts((prev) => ({ ...prev, [next.id]: next.targetPct }));
+    setNewSubjName('');
+    showToast(
+      `Added ${name} (${newSubjKind === 'theory' ? 'Theory' : 'Practical'})`
+    );
+  };
+
+  const handleRemoveBucket = (bucketId: string) => {
+    if (buckets.length <= 1) {
+      showToast('Keep at least one subject.');
+      return;
+    }
+    const remaining = buckets.filter((b) => b.id !== bucketId);
+    setBuckets(remaining);
+    setTimetable((prev) => prev.filter((s) => s.bucketId !== bucketId));
+    if (newBucketId === bucketId && remaining[0]) {
+      setNewBucketId(remaining[0].id);
+    }
   };
 
   const handleAddSlot = () => {
@@ -187,32 +247,104 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       </span>
                       <KindTag kind={bucket.kind} />
                     </div>
-                    <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs">
-                      <span className="font-semibold text-[#55607A] dark:text-[#94A3B8]">
-                        Min %
-                      </span>
-                      <input
-                        type="number"
-                        min={50}
-                        max={99}
-                        value={bucket.targetPct}
-                        onChange={(e) => {
-                          const val = Math.max(
-                            50,
-                            Math.min(99, Number(e.target.value) || 75)
-                          );
-                          setBuckets((prev) =>
-                            prev.map((b) =>
-                              b.id === bucket.id ? { ...b, targetPct: val } : b
-                            )
-                          );
-                        }}
-                        className="clay-well min-h-[42px] w-16 px-2 text-center text-base font-extrabold text-[#14192C] focus:outline-none dark:text-white"
-                      />
-                    </label>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs">
+                        <span className="font-semibold text-[#55607A] dark:text-[#94A3B8]">
+                          Min %
+                        </span>
+                        <input
+                          type="number"
+                          min={50}
+                          max={99}
+                          value={bucket.targetPct}
+                          onChange={(e) => {
+                            const val = Math.max(
+                              50,
+                              Math.min(99, Number(e.target.value) || 75)
+                            );
+                            setBuckets((prev) =>
+                              prev.map((b) =>
+                                b.id === bucket.id ? { ...b, targetPct: val } : b
+                              )
+                            );
+                          }}
+                          className="clay-well min-h-[42px] w-16 px-2 text-center text-base font-extrabold text-[#14192C] focus:outline-none dark:text-white"
+                        />
+                      </label>
+                      {buckets.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveBucket(bucket.id)}
+                          aria-label={`Remove ${bucket.subjectName} ${bucket.kind}`}
+                          className="clay-btn flex h-9 w-9 items-center justify-center rounded-full text-[#64748B] hover:bg-rose-500/15 hover:text-[#EE4556]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
+            </div>
+
+            {/* Add Custom Subject */}
+            <div className="clay-violet mt-4 p-4">
+              <h3 className="font-display text-sm font-extrabold text-[#14192C] dark:text-white">
+                Add Custom Subject
+              </h3>
+              <p className="mt-0.5 text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+                Add 2nd/3rd/4th year subjects, Clinical Postings, or any custom
+                subject.
+              </p>
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-12">
+                <input
+                  type="text"
+                  value={newSubjName}
+                  onChange={(e) => setNewSubjName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddCustomSubject();
+                    }
+                  }}
+                  placeholder="Subject name (e.g. Pathology)"
+                  aria-label="Custom subject name"
+                  className="clay-well min-h-[44px] px-3 text-base text-[#14192C] placeholder:text-[#64748B] focus:outline-none sm:col-span-5 dark:text-white"
+                />
+                <select
+                  aria-label="Custom subject type"
+                  value={newSubjKind}
+                  onChange={(e) => {
+                    const nextKind = e.target.value as BucketKind;
+                    setNewSubjKind(nextKind);
+                    setNewSubjTarget(nextKind === 'theory' ? 80 : 75);
+                  }}
+                  className="clay-well min-h-[44px] px-3 text-xs font-bold text-[#14192C] focus:outline-none sm:col-span-3 dark:text-white"
+                >
+                  <option value="theory">Theory</option>
+                  <option value="practical">Practical</option>
+                </select>
+                <input
+                  type="number"
+                  min={50}
+                  max={99}
+                  aria-label="Custom subject target percentage"
+                  value={newSubjTarget}
+                  onChange={(e) =>
+                    setNewSubjTarget(
+                      Math.max(50, Math.min(99, Number(e.target.value) || 75))
+                    )
+                  }
+                  className="clay-well min-h-[44px] px-3 text-center text-base font-bold text-[#14192C] focus:outline-none sm:col-span-2 dark:text-white"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddCustomSubject}
+                  className="clay-btn clay-btn-mint inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[16px] px-3 text-xs font-extrabold sm:col-span-2"
+                >
+                  <Plus className="h-4 w-4" /> Add
+                </button>
+              </div>
             </div>
           </div>
 
@@ -372,6 +504,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                           <option value={1}>1x</option>
                           <option value={2}>2h</option>
                           <option value={3}>3h</option>
+                          <option value={4}>4h</option>
                         </select>
                         <button
                           type="button"
@@ -426,6 +559,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 <option value={1}>1x</option>
                 <option value={2}>2h</option>
                 <option value={3}>3h</option>
+                <option value={4}>4h</option>
               </select>
               <button
                 type="button"
