@@ -323,8 +323,12 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
       return;
     }
 
-    // 3.5s debounce + up to 1s jitter prevents lock contention when a batch exits class together
-    const delayMs = 3500 + Math.floor(Math.random() * 1000);
+    // Sync immediately on initial account creation (never synced yet);
+    // otherwise debounce 3.5s + jitter to batch rapid taps and avoid lock contention
+    const delayMs =
+      state.settings.lastSyncedAt === null
+        ? 0
+        : 3500 + Math.floor(Math.random() * 1000);
     const timer = window.setTimeout(() => {
       void triggerGoogleSync(false);
     }, delayMs);
